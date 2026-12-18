@@ -38,6 +38,36 @@
 1. `flclash-override.js` 通过 Node 解析，`main(config)` 返回的对象保留订阅节点与组。
 2. 输出规则末尾是 `MATCH,<主组>`；主组无 `DIRECT`、`REJECT`，无 IPv6 字面量节点。
 3. `ipv6: false`、`dns.ipv6: false`、`dns.nameserver: ['system']`、
-   `fake-ip-filter` 含 `geosite:cn/private`、`nameserver-policy` 指向 `#<主组>`。
-4. 用 FlClash 自带 `GEOSITE.dat` 与 `GEOIP.metadb` 跑 `mihomo -t` 通过。
-5. 安装后提醒重启 FlClash 或重选订阅。
+   `fake-ip-filter` 含 `geosite:cn/private`、`nameserver-policy` 指向 `#<出口组>`。
+4. 假节点（`剩余流量` 等）与重复节点不在 `proxies` 或任何组中；只含 `DIRECT`/`REJECT`
+   的辅助组保持原样，混合组不残留内置项。
+5. 用 FlClash 自带 `GEOSITE.dat` 与 `GEOIP.metadb` 跑 `mihomo -t` 通过；带自定义
+   `rule-providers` 时把 FlClash 缓存文件复制到临时 `ruleset/`。
+6. 同一 `script_id` 绑定的每个 profile 都执行以上校验，不只测当前订阅。
+7. 安装后提醒重启 FlClash 或重选订阅（运行中的 FlClash 不会自动重载脚本文件）。
+
+## 实景适配要点（多订阅 / 多组）
+
+- **订阅假节点**：机场订阅常在节点列表里混入「剩余流量」「套餐到期」「新站地址」
+  等提示项。它们不是可用节点，若保留会污染节点列表、测速和选择组；按名称正则过滤
+  后需同步清理组内引用（脚本的 `cleanProxies` / `fakeNodePattern`）。
+- **只含 DIRECT/REJECT 的辅助组**：真实订阅常用「绕过代理」组（仅 `DIRECT`）或
+  「屏蔽访问」组（仅 `REJECT`）作为规则目标，并保留一个 `REJECT`+`DIRECT` 的广告组
+  供用户切换。对规则目标按组内成员递归判定语义：直连/拒绝辅助组按字面量处理，
+  混合可切换组按混合处理且不重排其规则；组卫生过滤后为空的组原样保留。
+- **fake-ip 段不是直连 CIDR**：`IP-CIDR,198.18.0.0/16,DIRECT` 是 fake-ip 网段残留，
+  会抢占 fake-ip 段匹配；从订阅规则中剥离这类指向直连的 fake-ip 网段规则，本地
+  直连 CIDR 列表也不要包含它。
+- **多出口组的 DNS 跟随目标**：订阅常同时有主代理组、AI 组、固定国家/目的出口组。
+  `nameserver-policy` 若统一指向主组，会让走 AI/固定组域名的本地解析出口与流量
+  出口不一致；`remoteDnsFollowRuleTarget` 开启时按规则的已知目标组/节点写
+  `#<目标>`，否则回退主组。
+- **既有 nameserver-policy 要分类**：不同订阅会自带 DoH 策略；按语义分为直连侧
+  （`geosite:private`/`geosite:cn`、连通性检测域名 → `system`）和代理侧（其余 →
+  `remoteDns#<组>`），而不是整份保留旧 DoH 或整份丢弃。
+- **多订阅共用一个脚本**：一个 `script_id` 可被多个 profile 复用，组名、规则量和
+  DNS 结构各不相同；脚本按名字探测组与目标语义，校验必须覆盖所有绑定该脚本的
+  profile，且安装器按 `shared_preferences.json` 的 `currentProfileId` 找活跃 profile
+  的 `script_id`，避免安装到其他订阅的脚本。
+- **规则集下载出口**：自定义 `rule-providers` 放在本地扩展段时，`proxy` 指向主出口组，
+  使规则集下载与代理流量同出口；通用模板不包含个人规则集。

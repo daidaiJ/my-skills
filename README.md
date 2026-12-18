@@ -54,7 +54,7 @@
 
 | Skill | 用途 |
 |-------|------|
-| [network-optimizer](./network/network-optimizer/) | 客户端配置规范化与校验：整理规则顺序、网络解析参数与连接一致性，生成可重复安装的覆盖脚本模板；含可执行脚本与备份安装器。 |
+| [network-optimizer](./network/network-optimizer/) | 客户端配置规范化与校验：整理规则顺序、网络解析参数与连接一致性，生成可重复安装的覆盖脚本模板（含假节点清理、目标组语义识别、多订阅校验）；含可执行脚本与备份安装器。 |
 
 ### [Agent 编排](./agent-orchestration/) — 多智能体团队协作
 

@@ -3,14 +3,15 @@
 Usage:
     python install.py [--content PATH]
 
-The script backs up the existing script file under backups/ before replacing it.
-Restart FlClash (or re-select the active profile) after installing so the
-override is applied.
+The script backs up the existing script file under <scripts>/backups/ before
+replacing it. Restart FlClash (or re-select the active profile) after installing
+so the override is applied.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import sqlite3
@@ -27,7 +28,24 @@ def default_clash_dir() -> Path:
     return Path.home() / "AppData" / "Roaming" / "com.follow" / "clash"
 
 
-def active_script_id(clash_dir: Path) -> int | None:
+def current_profile_id(clash_dir: Path) -> int | None:
+    """Read the active profile id FlClash stores in shared_preferences.json."""
+    prefs_path = clash_dir / "shared_preferences.json"
+    if not prefs_path.exists():
+        return None
+    try:
+        prefs = json.loads(prefs_path.read_text(encoding="utf-8"))
+        config = prefs.get("flutter.config")
+        if isinstance(config, str):
+            config = json.loads(config)
+        if isinstance(config, dict) and config.get("currentProfileId") is not None:
+            return int(config["currentProfileId"])
+    except (OSError, ValueError, TypeError):
+        return None
+    return None
+
+
+def active_script_id(clash_dir: Path, profile_id: int | None = None) -> int | None:
     db = clash_dir / "database.sqlite"
     if not db.exists():
         return None
@@ -42,6 +60,12 @@ def active_script_id(clash_dir: Path) -> int | None:
         except sqlite3.Error:
             return None
         try:
+            if profile_id is not None:
+                row = con.execute(
+                    "SELECT script_id FROM profiles WHERE id = ?", (profile_id,)
+                ).fetchone()
+                if row is not None:
+                    return int(row[0]) if row[0] is not None else None
             row = con.execute(
                 "SELECT script_id FROM profiles WHERE script_id IS NOT NULL ORDER BY id DESC LIMIT 1"
             ).fetchone()
@@ -56,7 +80,7 @@ def resolve_target(clash_dir: Path) -> Path:
     scripts_dir = clash_dir / "scripts"
     if not scripts_dir.is_dir():
         raise SystemExit(f"FlClash scripts directory not found: {scripts_dir}")
-    script_id = active_script_id(clash_dir)
+    script_id = active_script_id(clash_dir, current_profile_id(clash_dir))
     if script_id is not None:
         return scripts_dir / f"{script_id}.js"
     candidates = sorted(scripts_dir.glob("*.js"))
@@ -93,7 +117,7 @@ def main() -> int:
         return 0
 
     if target.exists():
-        backups = workspace / "backups"
+        backups = target.parent / "backups"
         backups.mkdir(exist_ok=True)
         backup = backups / f"{target.name}.{time.strftime('%Y%m%d-%H%M%S')}.bak"
         shutil.copy2(target, backup)
