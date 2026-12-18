@@ -50,6 +50,12 @@
 
 > principle-* 8 张卡来源：cursor/plugins pstack（MIT），条件触发式原则卡，正文纯提示词零依赖。
 
+### [网络优化](./network/) — 客户端配置规范化
+
+| Skill | 用途 |
+|-------|------|
+| [network-optimizer](./network/network-optimizer/) | 客户端配置规范化与校验：整理规则顺序、网络解析参数与连接一致性，生成可重复安装的覆盖脚本模板；含可执行脚本与备份安装器。 |
+
 ### [Agent 编排](./agent-orchestration/) — 多智能体团队协作
 
 | Skill | 用途 |
@@ -174,6 +180,9 @@ npm i -g @colbymchenry/codegraph
 
 # model-params（模型参数与价格速查）
 # 仅需 curl 和 jq（一般已预装；Windows: scoop install jq，macOS: brew install jq）
+
+# network-optimizer（FlClash 覆盖脚本安装；仅用 Python 3.8+ 标准库，校验可选 mihomo 二进制）
+# 见 network/network-optimizer/README.md
 
 # excalidraw-diagram（图解渲染）
 # 需要 uv 和 Playwright，安装步骤见 SKILL.md
